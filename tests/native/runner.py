@@ -165,6 +165,33 @@ async def run(scenario, endpoint, process):
             assert not r.is_connected()
             await responsive(r.connect)
             await responsive(r.host)
+        if scenario == "subscriptions":
+            state = "dev.enody.event.fixture.state"
+            # A wait for pushes holds neither the GIL nor the connection's gate.
+            assert await responsive(lambda: r.next_event(0.3), minimum=0.3) is None
+            await responsive(lambda: r.subscribe(state))
+            assert await responsive(r.subscriptions) == [state]
+            current = await responsive(lambda: r.next_event(2), minimum=0)
+            assert (current.subject, current.resource) == (state, HOST)
+            assert current.state[0].cct == 2700 and abs(current.state[1].value - 0.4) < 1e-6
+            waiting = asyncio.create_task(responsive(lambda: r.next_event(5), minimum=0))
+            chromatic = native.Configuration.chromatic(0.3127, 0.329)
+            await responsive(lambda: fixture.display(chromatic, native.Flux.relative(0.1)))
+            pushed = (await waiting).state
+            assert abs(pushed[0].chromaticity.x - 0.3127) < 1e-6
+            assert abs(pushed[1].value - 0.1) < 1e-6
+            await responsive(r.unsubscribe_all)
+            assert await responsive(r.subscriptions) == []
+            # Disconnecting ends a wait with the reason.
+            waiting = asyncio.create_task(in_thread(r.next_event))
+            await asyncio.sleep(0.1)
+            await responsive(r.disconnect, minimum=0)
+            try:
+                await waiting
+            except RuntimeError as error:
+                assert str(error) == "Canceled", str(error)
+            else:
+                raise AssertionError("disconnect left the wait running")
         if scenario == "operations":
             source = (await responsive(fixture.sources))[0]
             emitter = (await responsive(source.emitters))[0]

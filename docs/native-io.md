@@ -43,6 +43,9 @@ and USB token generation, 45 seconds for physical WiFi pairing approval after th
 handshake, and the requested transition duration plus two seconds. Discovery
 retains its caller-supplied window. Traversal and spectral downloads make multiple
 requests. `next_runtime_event()` remains an intentional stream wait.
+`Runtime.next_event()` waits for pushed events without the connection mutex, so
+commands on that connection proceed while it waits; it returns `None` after its
+`timeout`, and a `disconnect()` ends the wait with `Canceled`.
 
 TCP connection, Noise handshake, write, filesystem, and firmware operations gain
 no new deadlines. Connection-lock admission is also unbounded. An unreachable or

@@ -51,6 +51,20 @@ async fn event(
     };
     write(socket, &response).await
 }
+// What a subscribed client hears of, without a command: the fixture's state.
+async fn push(
+    socket: &mut TcpStream,
+    noise: &mut snow::TransportState,
+    state: &FixtureState,
+) -> Result<()> {
+    let message = Message::Event(EventMessage {
+        identifier: id(),
+        context: None,
+        resource: Some(id()),
+        event: Event::Fixture(FixtureEvent::State(state.clone())),
+    });
+    event(socket, noise, message, false).await
+}
 async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()> {
     socket.set_nodelay(true)?;
     let first: Request = read(&mut socket).await?;
@@ -120,7 +134,10 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
         return Ok(());
     }
     let mut withheld = false;
+    let mut filters: Vec<enody::subject::Filter> = Vec::new();
+    let mut state = FixtureState::new(Configuration::Blackbody(2700.0), Flux::Relative(0.0));
     loop {
+        let mut followed = false;
         let Request::Noise { payload } = read(&mut socket).await? else {
             return Err("expected encrypted command".into());
         };
@@ -171,6 +188,11 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 )))
             }
             Command::Fixture(FixtureCommand::Display(c, f)) => {
+                // Like the firmware, push the change without waiting for the answer.
+                state = FixtureState::new(c.clone(), f.clone());
+                if !filters.is_empty() {
+                    push(&mut socket, &mut noise, &state).await?;
+                }
                 Event::Fixture(FixtureEvent::Display(c, f))
             }
             Command::Source(SourceCommand::Display(c, f)) => {
@@ -191,6 +213,32 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             }
             Command::Runtime(RuntimeCommand::Token(TokenCommand::Generate)) => {
                 Event::Runtime(RuntimeEvent::Token(TokenEvent::Generated(token())))
+            }
+            Command::Runtime(RuntimeCommand::Subscription(command)) => {
+                let held = !filters.is_empty();
+                let answer = match command {
+                    SubscriptionCommand::Count => SubscriptionEvent::Count(filters.len() as u32),
+                    SubscriptionCommand::Info(i) => {
+                        SubscriptionEvent::Info(filters[i as usize].clone())
+                    }
+                    SubscriptionCommand::Add(filter) => {
+                        if !filters.contains(&filter) {
+                            filters.push(filter.clone());
+                        }
+                        SubscriptionEvent::Add(filter)
+                    }
+                    SubscriptionCommand::Remove(filter) => {
+                        filters.retain(|f| *f != filter);
+                        SubscriptionEvent::Remove(filter)
+                    }
+                    SubscriptionCommand::Clear => {
+                        filters.clear();
+                        SubscriptionEvent::Clear
+                    }
+                };
+                // A new follower starts with the current state.
+                followed = !held && !filters.is_empty();
+                Event::Runtime(RuntimeEvent::Subscription(answer))
             }
             Command::Fixture(FixtureCommand::Transition(t)) => {
                 println!("transition");
@@ -214,6 +262,9 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             false,
         )
         .await?;
+        if followed {
+            push(&mut socket, &mut noise, &state).await?;
+        }
     }
 }
 #[tokio::main]

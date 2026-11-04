@@ -794,6 +794,122 @@ impl PyRuntime {
         .map_err(enody_err)?;
         Ok(PyToken { inner: token })
     }
+
+    fn subscribe(&self, py: Python<'_>, pattern: &str) -> PyResult<()> {
+        let inner = self.inner.clone();
+        let filter = subject_filter(pattern)?;
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.subscribe(filter))
+        })
+        .map_err(enody_err)
+    }
+
+    fn unsubscribe(&self, py: Python<'_>, pattern: &str) -> PyResult<()> {
+        let inner = self.inner.clone();
+        let filter = subject_filter(pattern)?;
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.unsubscribe(filter))
+        })
+        .map_err(enody_err)
+    }
+
+    fn unsubscribe_all(&self, py: Python<'_>) -> PyResult<()> {
+        let inner = self.inner.clone();
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.unsubscribe_all())
+        })
+        .map_err(enody_err)
+    }
+
+    fn subscriptions(&self, py: Python<'_>) -> PyResult<Vec<String>> {
+        let inner = self.inner.clone();
+        let filters = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.subscriptions())
+        })
+        .map_err(enody_err)?;
+        Ok(filters
+            .into_iter()
+            .map(|enody::subject::Filter::Subject(pattern)| pattern.to_string())
+            .collect())
+    }
+
+    // Pushed events arrive outside any command, so this waits without the
+    // connection gate and commands on the connection go on meanwhile.
+    #[pyo3(signature = (timeout = None))]
+    fn next_event(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Option<PyEvent>> {
+        let inner = self.inner.clone();
+        let timeout = timeout
+            .map(Duration::try_from_secs_f64)
+            .transpose()
+            .map_err(|_| {
+                argument_err("timeout must be a finite, non-negative number of seconds")
+            })?;
+        let event = run_native(py, move || {
+            get_or_init_runtime().block_on(async move {
+                let next = async {
+                    loop {
+                        if let enody::message::Message::Event(event) = inner.next_message().await? {
+                            return Ok::<_, enody::Error>(event);
+                        }
+                    }
+                };
+                match timeout {
+                    Some(timeout) => tokio::time::timeout(timeout, next).await.ok().transpose(),
+                    None => next.await.map(Some),
+                }
+            })
+        })
+        .map_err(enody_err)?;
+        Ok(event.map(|inner| PyEvent { inner }))
+    }
+}
+
+fn subject_filter(pattern: &str) -> PyResult<enody::subject::Filter> {
+    pattern
+        .try_into()
+        .map(enody::subject::Filter::Subject)
+        .map_err(|_| argument_err(format!("subject pattern too long: {pattern}")))
+}
+
+// ---------------------------------------------------------------------------
+// Event (wraps EventMessage)
+// ---------------------------------------------------------------------------
+
+#[pyclass(name = "Event")]
+pub struct PyEvent {
+    inner: enody::message::EventMessage,
+}
+
+#[pymethods]
+impl PyEvent {
+    #[getter]
+    fn subject(&self) -> String {
+        enody::subject::Subscribable::subject(&self.inner.event).to_string()
+    }
+
+    #[getter]
+    fn resource(&self) -> Option<String> {
+        self.inner.resource.map(|resource| resource.to_string())
+    }
+
+    #[getter]
+    fn state(&self) -> Option<(PyConfiguration, PyFlux)> {
+        match &self.inner.event {
+            enody::message::Event::Fixture(enody::message::FixtureEvent::State(state)) => Some((
+                PyConfiguration {
+                    inner: state.configuration.clone(),
+                },
+                PyFlux {
+                    inner: state.flux.clone(),
+                },
+            )),
+            _ => None,
+        }
+    }
+
+    fn __repr__(&self) -> String {
+        format!("Event({}, {:?})", self.subject(), self.inner.event)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1402,6 +1518,7 @@ fn _enody_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyEnvironmentRuntimeEvent>()?;
     m.add_class::<PyUsbEnvironment>()?;
     m.add_class::<PyRuntime>()?;
+    m.add_class::<PyEvent>()?;
     m.add_class::<PyHost>()?;
     m.add_class::<PyFixture>()?;
     m.add_class::<PySource>()?;
