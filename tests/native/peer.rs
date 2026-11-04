@@ -100,8 +100,8 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
     let mut noise = noise.into_transport_mode()?;
     if pairing {
         for e in [
-            RuntimeEvent::TokenGenerateApproval("Approve test peer".try_into().unwrap()),
-            RuntimeEvent::TokenGenerated(token()),
+            TokenEvent::GenerateApproval("Approve test peer".try_into().unwrap()),
+            TokenEvent::Generated(token()),
         ] {
             tokio::time::sleep(Duration::from_millis(250)).await;
             event(
@@ -111,7 +111,7 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                     identifier: id(),
                     context: None,
                     resource: None,
-                    event: Event::Runtime(e),
+                    event: Event::Runtime(RuntimeEvent::Token(e)),
                 }),
                 true,
             )
@@ -145,21 +145,30 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 identifier: id(),
                 version: Version::new(1, 2, 3),
             })),
-            Command::Host(HostCommand::FixtureCount) => Event::Host(HostEvent::FixtureCount(1)),
-            Command::Host(HostCommand::FixtureInfo(_)) => {
-                Event::Host(HostEvent::FixtureInfo(FixtureInfo { identifier: id() }))
+            Command::Host(HostCommand::Fixture(HostFixtureCommand::Count)) => {
+                Event::Host(HostEvent::Fixture(HostFixtureEvent::Count(1)))
             }
-            Command::Fixture(FixtureCommand::SourceCount) => {
-                Event::Fixture(FixtureEvent::SourceCount(1))
+            Command::Host(HostCommand::Fixture(HostFixtureCommand::Info(_))) => {
+                Event::Host(HostEvent::Fixture(HostFixtureEvent::Info(FixtureInfo {
+                    identifier: id(),
+                })))
             }
-            Command::Fixture(FixtureCommand::SourceInfo(_)) => {
-                Event::Fixture(FixtureEvent::SourceInfo(SourceInfo { identifier: id() }))
+            Command::Fixture(FixtureCommand::Source(FixtureSourceCommand::Count)) => {
+                Event::Fixture(FixtureEvent::Source(FixtureSourceEvent::Count(1)))
             }
-            Command::Source(SourceCommand::EmitterCount) => {
-                Event::Source(SourceEvent::EmitterCount(1))
+            Command::Fixture(FixtureCommand::Source(FixtureSourceCommand::Info(_))) => {
+                Event::Fixture(FixtureEvent::Source(FixtureSourceEvent::Info(SourceInfo {
+                    identifier: id(),
+                })))
             }
-            Command::Source(SourceCommand::EmitterInfo(_)) => {
-                Event::Source(SourceEvent::EmitterInfo(EmitterInfo::new(id())))
+            Command::Source(SourceCommand::Emitter(SourceEmitterCommand::Count)) => {
+                Event::Source(SourceEvent::Emitter(SourceEmitterEvent::Count(1)))
+            }
+            Command::Source(SourceCommand::Emitter(SourceEmitterCommand::Info(_))) => {
+                let range = Flux::Relative(0.0)..=Flux::Relative(1.0);
+                Event::Source(SourceEvent::Emitter(SourceEmitterEvent::Info(
+                    EmitterInfo::new(id(), range),
+                )))
             }
             Command::Fixture(FixtureCommand::Display(c, f)) => {
                 Event::Fixture(FixtureEvent::Display(c, f))
@@ -170,19 +179,18 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             Command::Emitter(EmitterCommand::FluxSet(f)) => {
                 Event::Emitter(EmitterEvent::FluxSet(f))
             }
-            Command::Emitter(EmitterCommand::SpectralData(SpectralDataCommand::SampleCount)) => {
-                Event::Emitter(EmitterEvent::SpectralData(SpectralDataEvent::SampleCount(
-                    0,
-                )))
+            Command::Emitter(EmitterCommand::SpectralData(SpectralDataCommand::Info)) => {
+                let info = SpectralDataInfo::new(id(), 380.0..=780.0, 0);
+                Event::Emitter(EmitterEvent::SpectralData(SpectralDataEvent::Info(info)))
             }
-            Command::Host(HostCommand::NetworkScan(_)) => {
-                Event::Host(HostEvent::NetworkScanComplete(Default::default()))
+            Command::Host(HostCommand::Network(NetworkCommand::Scan(..))) => Event::Host(
+                HostEvent::Network(NetworkEvent::ScanComplete(Default::default())),
+            ),
+            Command::Host(HostCommand::Network(NetworkCommand::Join(_, n, _))) => {
+                Event::Host(HostEvent::Network(NetworkEvent::JoinComplete(n)))
             }
-            Command::Host(HostCommand::NetworkJoin(n, _)) => {
-                Event::Host(HostEvent::NetworkJoinComplete(n))
-            }
-            Command::Runtime(RuntimeCommand::TokenGenerate) => {
-                Event::Runtime(RuntimeEvent::TokenGenerated(token()))
+            Command::Runtime(RuntimeCommand::Token(TokenCommand::Generate)) => {
+                Event::Runtime(RuntimeEvent::Token(TokenEvent::Generated(token())))
             }
             Command::Fixture(FixtureCommand::Transition(t)) => {
                 println!("transition");

@@ -21,7 +21,7 @@ Enody is a federated system where Runtimes communicate via message passing. An E
 
 enody_python wraps the enody-rs Rust core library via PyO3 bindings. The native extension lives at `enody._enody_rs`. High-level Python interfaces, optimization, and colorimetry are pure Python on top.
 
-Build system: maturin. The base package has no mandatory Python dependencies. The optional `science` extra contains tinygrad (tensors/autodiff), colour-science (color science), and Matplotlib (plotting). The enody-rs Rust core is compiled into the package through PyO3. WiFi support comes from enody-rs 0.2.x and includes mDNS discovery, Noise token pairing, token storage, and authenticated WiFi runtimes.
+Build system: maturin. The base package has no mandatory Python dependencies. The optional `science` extra contains tinygrad (tensors/autodiff), colour-science (color science), and Matplotlib (plotting). The enody-rs Rust core is compiled into the package through PyO3. WiFi support comes from enody-rs 0.3, which speaks only to firmware 0.3.0 and later, and includes mDNS discovery, Noise token pairing, token storage, and authenticated WiFi runtimes.
 
 ## Entity hierarchy
 
