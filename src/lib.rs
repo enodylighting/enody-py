@@ -1289,12 +1289,12 @@ impl PyWifiEnvironment {
 }
 
 // ---------------------------------------------------------------------------
-// UpdateTarget (wraps EP01UpdateTarget)
+// UpdateTarget (wraps update::UpdateTarget)
 // ---------------------------------------------------------------------------
 
 #[pyclass(name = "UpdateTarget", unsendable)]
 pub struct PyUpdateTarget {
-    inner: enody::update::EP01UpdateTarget,
+    inner: enody::update::UpdateTarget,
 }
 
 #[pymethods]
@@ -1302,7 +1302,7 @@ impl PyUpdateTarget {
     #[staticmethod]
     fn discover(py: Python<'_>) -> PyResult<Vec<PyUpdateTarget>> {
         let targets = run_native(py, || {
-            get_or_init_runtime().block_on(enody::update::EP01UpdateTarget::attached())
+            get_or_init_runtime().block_on(enody::update::UpdateTarget::attached())
         });
         Ok(targets
             .into_iter()
