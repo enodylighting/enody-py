@@ -239,6 +239,22 @@ class Runtime:
     def generate_token(self):
         return Token.from_rs(self._runtime_rs.generate_token())
 
+    def subscribe(self, pattern):
+        return self._runtime_rs.subscribe(pattern)
+
+    def unsubscribe(self, pattern):
+        return self._runtime_rs.unsubscribe(pattern)
+
+    def unsubscribe_all(self):
+        return self._runtime_rs.unsubscribe_all()
+
+    def subscriptions(self):
+        return self._runtime_rs.subscriptions()
+
+    def next_event(self, timeout=None):
+        """Wait for the next pushed event, or None once `timeout` seconds pass."""
+        return self._runtime_rs.next_event(timeout)
+
 class Host:
     @classmethod
     def from_rs(cls, host_rs):
