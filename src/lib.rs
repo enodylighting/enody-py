@@ -339,6 +339,24 @@ impl PyConfiguration {
         }
     }
 
+    #[getter]
+    fn cct(&self) -> Option<f32> {
+        match self.inner {
+            enody::message::Configuration::Blackbody(cct) => Some(cct),
+            _ => None,
+        }
+    }
+
+    #[getter]
+    fn chromaticity(&self) -> Option<PyChromaticity> {
+        match &self.inner {
+            enody::message::Configuration::Chromatic(inner) => Some(PyChromaticity {
+                inner: inner.clone(),
+            }),
+            _ => None,
+        }
+    }
+
     fn __repr__(&self) -> String {
         format!("{:?}", self.inner)
     }
