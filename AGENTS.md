@@ -73,6 +73,8 @@ Configuration
   Configuration.manual()
   Configuration.flux()
   Configuration.spectral()
+  .cct → f32 | None                    # Blackbody only
+  .chromaticity → Chromaticity | None  # Chromatic only
 
 Transition
   Transition.linear(config, flux, duration_seconds) → Transition
