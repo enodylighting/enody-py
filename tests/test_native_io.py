@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PEER = Path(os.environ.get("ENODY_TEST_PEER", ROOT / ("target/debug/examples/native-test-peer.exe" if os.name == "nt" else "target/debug/examples/native-test-peer")))
 
 
-@pytest.mark.parametrize("scenario", ["operations", "delayed-connect", "pairing-delay", "host-timeout", "display-timeout", "callbacks", "concurrent", "subscriptions", "discovery", "tokens"])
+@pytest.mark.parametrize("scenario", ["operations", "delayed-connect", "pairing-delay", "host-timeout", "display-timeout", "callbacks", "concurrent", "subscriptions", "gestures", "discovery", "tokens"])
 def test_native_io(scenario):
     assert PEER.is_file(), "Build the local peer: cargo build --example native-test-peer"
     # A parent process can kill a child whose native call holds the GIL forever.

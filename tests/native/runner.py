@@ -192,6 +192,14 @@ async def run(scenario, endpoint, process):
                 assert str(error) == "Canceled", str(error)
             else:
                 raise AssertionError("disconnect left the wait running")
+        if scenario == "gestures":
+            gesture = "dev.enody.event.runtime.gesture"
+            await responsive(lambda: r.subscribe(f"{gesture}.*"))
+            hold = await responsive(lambda: r.next_event(2), minimum=0)
+            assert (hold.subject, hold.tap_count) == (f"{gesture}.hold", 2)
+            assert (hold.resource, hold.state) == (None, None)
+            end = await responsive(lambda: r.next_event(2), minimum=0)
+            assert (end.subject, end.tap_count) == (f"{gesture}.hold-end", None)
         if scenario == "operations":
             source = (await responsive(fixture.sources))[0]
             emitter = (await responsive(source.emitters))[0]
