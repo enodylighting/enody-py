@@ -133,6 +133,7 @@ Event
   .subject → str                       # e.g. dev.enody.event.fixture.state
   .resource → str | None               # the fixture a state comes from
   .state → (Configuration, Flux) | None  # fixture.state events only
+  .tap_count → int | None              # tap and hold gestures only
 
 Subscriptions: a pattern is an event subject in the NATS style, `*` for one
 token and a final `>` for the rest. EP01 pushes
@@ -141,12 +142,13 @@ tap as well as a command, and every half second while it animates. It pushes
 `dev.enody.event.runtime.gesture.*` for each gesture someone makes on the lamp,
 ahead of the state the gesture causes, with no resource; the last token names
 it: `tap`, `hold`, for taps whose last is held, or `hold-end`, which ends any
-hold. EP01 refuses a pattern that matches nothing it pushes, such as one for
-commands alone, under `dev.enody.command`. The first matching subscription
-pushes the current state. Over WiFi a subscription ends with the connection, so
-subscribe again after reconnecting; over USB it outlives the client, so start
-with `unsubscribe_all()`. `next_event()` raises the error that ended the
-connection, `Canceled` after `disconnect()`.
+hold. A tap or a hold has its number of taps in `tap_count`. EP01 refuses a
+pattern that matches nothing it pushes, such as one for commands alone, under
+`dev.enody.command`. The first matching subscription pushes the current state.
+Over WiFi a subscription ends with the connection, so subscribe again after
+reconnecting; over USB it outlives the client, so start with
+`unsubscribe_all()`. `next_event()` raises the error that ended the connection,
+`Canceled` after `disconnect()`.
 
 Host
   .identifier() → str (UUID)

@@ -65,6 +65,20 @@ async fn push(
     });
     event(socket, noise, message, false).await
 }
+// A gesture someone makes on the device, which names no resource.
+async fn gesture(
+    socket: &mut TcpStream,
+    noise: &mut snow::TransportState,
+    gesture: GestureEvent,
+) -> Result<()> {
+    let message = Message::Event(EventMessage {
+        identifier: id(),
+        context: None,
+        resource: None,
+        event: Event::Runtime(RuntimeEvent::Gesture(gesture)),
+    });
+    event(socket, noise, message, false).await
+}
 async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()> {
     socket.set_nodelay(true)?;
     let first: Request = read(&mut socket).await?;
@@ -262,7 +276,12 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             false,
         )
         .await?;
-        if followed {
+        if followed && mode == "gestures" {
+            // Two taps, the second held, then a release.
+            for made in [GestureEvent::Hold(2), GestureEvent::HoldEnd] {
+                gesture(&mut socket, &mut noise, made).await?;
+            }
+        } else if followed {
             push(&mut socket, &mut noise, &state).await?;
         }
     }

@@ -907,6 +907,17 @@ impl PyEvent {
         }
     }
 
+    #[getter]
+    fn tap_count(&self) -> Option<u8> {
+        match &self.inner.event {
+            enody::message::Event::Runtime(enody::message::RuntimeEvent::Gesture(
+                enody::message::GestureEvent::Tap(count)
+                | enody::message::GestureEvent::Hold(count),
+            )) => Some(*count),
+            _ => None,
+        }
+    }
+
     fn __repr__(&self) -> String {
         format!("Event({}, {:?})", self.subject(), self.inner.event)
     }
