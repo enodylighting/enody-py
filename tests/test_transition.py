@@ -55,6 +55,26 @@ def test_fixture_transition_delegates_to_native_fixture():
     assert fixture.transition(expected) == "fixture result"
 
 
+def test_fixture_start_transition_requires_device_backing():
+    fixture = Fixture("fixture", [])
+
+    with pytest.raises(RuntimeError, match="start_transition requires a device-backed fixture"):
+        fixture.start_transition(object())
+
+
+def test_fixture_start_transition_delegates_to_native_fixture():
+    expected = object()
+
+    class RemoteFixture:
+        def start_transition(self, transition):
+            assert transition is expected
+            return "starting state"
+
+    fixture = Fixture("fixture", [], remote_fixture=RemoteFixture())
+
+    assert fixture.start_transition(expected) == "starting state"
+
+
 def test_source_transition_delegates_to_native_source():
     expected = object()
 

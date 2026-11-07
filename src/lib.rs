@@ -1051,6 +1051,26 @@ impl PyFixture {
             PyFlux { inner: state.flux },
         ))
     }
+
+    // Returns once the fixture has started, with the state it starts from.
+    fn start_transition(
+        &self,
+        py: Python<'_>,
+        transition: &PyTransition,
+    ) -> PyResult<(PyConfiguration, PyFlux)> {
+        let inner = self.inner.clone();
+        let transition = transition.fixture_transition();
+        let state = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.start_transition(transition))
+        })
+        .map_err(enody_err)?;
+        Ok((
+            PyConfiguration {
+                inner: state.configuration,
+            },
+            PyFlux { inner: state.flux },
+        ))
+    }
 }
 
 // ---------------------------------------------------------------------------

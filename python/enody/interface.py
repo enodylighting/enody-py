@@ -610,6 +610,15 @@ class Fixture:
             raise RuntimeError("transition requires a device-backed fixture")
         return self._remote_fixture.transition(transition)
 
+    def start_transition(self, transition):
+        """Start a device-side transition without waiting for its end.
+
+        Returns the (config, flux) it starts from. Requires a device-backed fixture.
+        """
+        if self._remote_fixture is None:
+            raise RuntimeError("start_transition requires a device-backed fixture")
+        return self._remote_fixture.start_transition(transition)
+
 class Source:
     @classmethod
     def from_json(cls, json_data):

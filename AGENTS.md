@@ -186,6 +186,7 @@ Fixture
   .tensor() → Tensor              # shape: (n_sources, n_emitters, 401)
   .display(config, flux)           # device-backed only
   .transition(transition)          # device-backed only; returns final (config, flux)
+  .start_transition(transition)    # device-backed only; returns starting (config, flux) at once
 
 ## WiFi authorization flow
 
