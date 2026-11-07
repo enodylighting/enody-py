@@ -51,17 +51,18 @@ async fn event(
     };
     write(socket, &response).await
 }
-// What a subscribed client hears of, without a command: the fixture's state.
+// What a subscribed client hears of, without a command: the fixture's state,
+// or a transition it starts.
 async fn push(
     socket: &mut TcpStream,
     noise: &mut snow::TransportState,
-    state: &FixtureState,
+    fixture: FixtureEvent,
 ) -> Result<()> {
     let message = Message::Event(EventMessage {
         identifier: id(),
         context: None,
         resource: Some(id()),
-        event: Event::Fixture(FixtureEvent::State(state.clone())),
+        event: Event::Fixture(fixture),
     });
     event(socket, noise, message, false).await
 }
@@ -152,6 +153,7 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
     let mut state = FixtureState::new(Configuration::Blackbody(2700.0), Flux::Relative(0.0));
     loop {
         let mut followed = false;
+        let mut started = None;
         let Request::Noise { payload } = read(&mut socket).await? else {
             return Err("expected encrypted command".into());
         };
@@ -205,7 +207,7 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 // Like the firmware, push the change without waiting for the answer.
                 state = FixtureState::new(c.clone(), f.clone());
                 if !filters.is_empty() {
-                    push(&mut socket, &mut noise, &state).await?;
+                    push(&mut socket, &mut noise, FixtureEvent::State(state.clone())).await?;
                 }
                 Event::Fixture(FixtureEvent::Display(c, f))
             }
@@ -254,6 +256,16 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 followed = !held && !filters.is_empty();
                 Event::Runtime(RuntimeEvent::Subscription(answer))
             }
+            Command::Fixture(FixtureCommand::Transition(t)) if mode == "transitions" => {
+                // Like the firmware: push the start to followers, answer with
+                // it, and end the transition after the answer.
+                let start = FixtureEvent::TransitionStart(state.clone(), t.clone());
+                if !filters.is_empty() {
+                    push(&mut socket, &mut noise, start.clone()).await?;
+                }
+                started = Some(t);
+                Event::Fixture(start)
+            }
             Command::Fixture(FixtureCommand::Transition(t)) => {
                 println!("transition");
                 std::io::stdout().flush()?;
@@ -276,13 +288,20 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             false,
         )
         .await?;
+        if let Some(t) = started {
+            tokio::time::sleep(t.method.duration()).await;
+            state = t.target.clone();
+            let end = Event::Fixture(FixtureEvent::TransitionEnd(t.clone(), t.target));
+            let message = Message::Event(EventMessage::response_to(&command, end));
+            event(&mut socket, &mut noise, message, false).await?;
+        }
         if followed && mode == "gestures" {
             // Two taps, the second held, then a release.
             for made in [GestureEvent::Hold(2), GestureEvent::HoldEnd] {
                 gesture(&mut socket, &mut noise, made).await?;
             }
-        } else if followed {
-            push(&mut socket, &mut noise, &state).await?;
+        } else if followed && mode != "transitions" {
+            push(&mut socket, &mut noise, FixtureEvent::State(state.clone())).await?;
         }
     }
 }

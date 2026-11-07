@@ -200,6 +200,24 @@ async def run(scenario, endpoint, process):
             assert (hold.resource, hold.state) == (None, None)
             end = await responsive(lambda: r.next_event(2), minimum=0)
             assert (end.subject, end.tap_count) == (f"{gesture}.hold-end", None)
+        if scenario == "transitions":
+            started = "dev.enody.event.fixture.transition-start"
+            await responsive(lambda: r.subscribe(started))
+            brighter = native.Transition.linear(config, native.Flux.relative(0.8), 1.0)
+            # The start answers at once, with where the fixture starts from.
+            begun = time.monotonic()
+            start = await responsive(lambda: fixture.start_transition(brighter), minimum=0)
+            assert time.monotonic() - begun < 0.9
+            assert start[0].cct == 2700 and abs(start[1].value - 0.4) < 1e-6
+            # A follower hears of the transition ahead of the answer.
+            pushed = await responsive(lambda: r.next_event(2), minimum=0)
+            assert (pushed.subject, pushed.resource, pushed.state) == (started, HOST, None)
+            assert pushed.transition.configuration.cct == 2700
+            assert abs(pushed.transition.flux.value - 0.8) < 1e-6
+            assert abs(pushed.transition.duration - 1.0) < 1e-6
+            # The end of a transition started this way comes as an event.
+            end = await responsive(lambda: r.next_event(3), minimum=0)
+            assert (end.subject, end.transition) == ("dev.enody.event.fixture.transition-end", None)
         if scenario == "operations":
             source = (await responsive(fixture.sources))[0]
             emitter = (await responsive(source.emitters))[0]

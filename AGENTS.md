@@ -133,6 +133,7 @@ Event
   .subject → str                       # e.g. dev.enody.event.fixture.state
   .resource → str | None               # the fixture a state comes from
   .state → (Configuration, Flux) | None  # fixture.state events only
+  .transition → Transition | None      # fixture.transition-start events only
   .tap_count → int | None              # tap and hold gestures only
 
 Subscriptions: a pattern is an event subject in the NATS style, `*` for one
@@ -142,7 +143,12 @@ tap as well as a command, and every half second while it animates. It pushes
 `dev.enody.event.runtime.gesture.*` for each gesture someone makes on the lamp,
 ahead of the state the gesture causes, with no resource; the last token names
 it: `tap`, `hold`, for taps whose last is held, or `hold-end`, which ends any
-hold. A tap or a hold has its number of taps in `tap_count`. EP01 refuses a
+hold. A tap or a hold has its number of taps in `tap_count`. It pushes
+`dev.enody.event.fixture.transition-start` for each transition its fixture
+starts, from a command or a touch, ahead of the states of that transition and
+with the fixture as resource; `transition` is the transition. A display and a
+stop are transitions of no length, and a hold is the straight legs it makes.
+To make another fixture follow, start the same transition on it. EP01 refuses a
 pattern that matches nothing it pushes, such as one for commands alone, under
 `dev.enody.command`. The first matching subscription pushes the current state.
 Over WiFi a subscription ends with the connection, so subscribe again after

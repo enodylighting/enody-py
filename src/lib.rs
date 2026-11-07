@@ -907,6 +907,22 @@ impl PyEvent {
         }
     }
 
+    /// The transition a fixture started, for transition starts only.
+    #[getter]
+    fn transition(&self) -> Option<PyTransition> {
+        match &self.inner.event {
+            enody::message::Event::Fixture(enody::message::FixtureEvent::TransitionStart(
+                _,
+                transition,
+            )) => Some(PyTransition {
+                configuration: transition.target.configuration.clone(),
+                flux: transition.target.flux.clone(),
+                method: transition.method.clone(),
+            }),
+            _ => None,
+        }
+    }
+
     #[getter]
     fn tap_count(&self) -> Option<u8> {
         match &self.inner.event {
