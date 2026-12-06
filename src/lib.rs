@@ -14,7 +14,7 @@ fn get_or_init_runtime() -> &'static tokio::runtime::Runtime {
 // All closures contain only native values. Python argument extraction and
 // result wrapping stay on the GIL side of this boundary.
 fn run_native<T: Send>(py: Python<'_>, operation: impl FnOnce() -> T + Send) -> T {
-    py.allow_threads(operation)
+    py.detach(operation)
 }
 
 // The upstream transport was previously serialized by the GIL. Retain that
@@ -191,7 +191,7 @@ impl PySpectralData {
 // SpectralSample
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "SpectralSample")]
+#[pyclass(name = "SpectralSample", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PySpectralSample {
     inner: enody::spectral::SpectralSample,
@@ -229,7 +229,7 @@ impl PySpectralSample {
 // Chromaticity
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Chromaticity")]
+#[pyclass(name = "Chromaticity", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyChromaticity {
     inner: enody::message::Chromaticity,
@@ -263,7 +263,7 @@ impl PyChromaticity {
 // Flux
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Flux")]
+#[pyclass(name = "Flux", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyFlux {
     inner: enody::message::Flux,
@@ -296,7 +296,7 @@ impl PyFlux {
 // Configuration
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Configuration")]
+#[pyclass(name = "Configuration", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyConfiguration {
     inner: enody::message::Configuration,
@@ -366,7 +366,7 @@ impl PyConfiguration {
 // Transition
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Transition")]
+#[pyclass(name = "Transition", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyTransition {
     configuration: enody::message::Configuration,
@@ -441,7 +441,7 @@ impl PyTransition {
 // Token
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Token")]
+#[pyclass(name = "Token", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyToken {
     inner: enody::message::Token,
@@ -500,7 +500,7 @@ fn run_token_io<T: Send>(py: Python<'_>, operation: impl FnOnce() -> T + Send) -
     })
 }
 
-#[pyclass(name = "TokenStore")]
+#[pyclass(name = "TokenStore", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyTokenStore {
     inner: enody::token_store::TokenStore,
@@ -590,7 +590,7 @@ impl PyTokenStore {
 // WifiNetwork
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "WifiNetwork")]
+#[pyclass(name = "WifiNetwork", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyWifiNetwork {
     inner: enody::message::WifiNetwork,
@@ -638,7 +638,7 @@ impl PyWifiNetwork {
 // EnvironmentRuntimeEvent
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "EnvironmentRuntimeEvent")]
+#[pyclass(name = "EnvironmentRuntimeEvent", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyEnvironmentRuntimeEvent {
     kind: String,
@@ -734,7 +734,7 @@ impl PyUsbEnvironment {
 // Runtime (wraps RemoteRuntime)
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Runtime")]
+#[pyclass(name = "Runtime", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyRuntime {
     inner: enody::runtime::remote::RemoteRuntime,
@@ -927,7 +927,7 @@ impl PyEvent {
 // Host (wraps RemoteHost)
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Host")]
+#[pyclass(name = "Host", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyHost {
     inner: enody::host::remote::RemoteHost,
@@ -989,7 +989,7 @@ impl PyHost {
 // Fixture (wraps RemoteFixture)
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "Fixture")]
+#[pyclass(name = "Fixture", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyFixture {
     inner: enody::fixture::remote::RemoteFixture,
@@ -1160,7 +1160,7 @@ impl PyEmitter {
 // WifiDiscoveredDevice
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "WifiDiscoveredDevice")]
+#[pyclass(name = "WifiDiscoveredDevice", skip_from_py_object)]
 #[derive(Clone)]
 pub struct PyWifiDiscoveredDevice {
     inner: enody::wifi::WifiDiscoveredDevice,
@@ -1256,7 +1256,7 @@ where
                 return;
             }
             if let Some(callback) = callback.as_ref() {
-                Python::with_gil(|py| {
+                Python::attach(|py| {
                     if let Err(error) = callback.call1(py, (instruction,)) {
                         callback_error = Some(error);
                     }
