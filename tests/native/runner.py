@@ -273,6 +273,14 @@ async def run(scenario, endpoint, process):
                 else:
                     raise AssertionError(reason)
             assert (await responsive(r.generate_token)).host_id() == HOST
+            await responsive(lambda: r.revoke_token("test"))
+            try:
+                await responsive(lambda: r.revoke_token("test"))
+            except RuntimeError as error:
+                assert str(error) == "Unknown", str(error)
+            else:
+                raise AssertionError("revoked a token twice")
+            await responsive(r.revoke_all_tokens)
             domain = "dev.enody.update-domain"
             await responsive(lambda: r.setting_set(domain, b"updates.example:8080"))
             assert await responsive(lambda: r.setting_get(domain)) == b"updates.example:8080"

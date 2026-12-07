@@ -242,6 +242,12 @@ class Runtime:
     def generate_token(self):
         return Token.from_rs(self._runtime_rs.generate_token())
 
+    def revoke_token(self, key_id):
+        return self._runtime_rs.revoke_token(key_id)
+
+    def revoke_all_tokens(self):
+        return self._runtime_rs.revoke_all_tokens()
+
     def setting_get(self, key):
         return self._runtime_rs.setting_get(key)
 

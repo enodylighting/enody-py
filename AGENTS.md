@@ -126,6 +126,8 @@ Runtime
   .host() → Host
   .connect(), .disconnect(), .is_connected()
   .generate_token() → Token
+  .revoke_token(key_id)                # Unknown if the host holds no such key id
+  .revoke_all_tokens()                 # every client paired over WiFi must pair again
   .setting_get(key) → bytes            # Permission if private, InsufficientData if missing
   .setting_set(key, value: bytes), .setting_delete(key)
   .subscribe(pattern), .unsubscribe(pattern), .unsubscribe_all()
@@ -140,6 +142,8 @@ Event
   .start_state → (Configuration, Flux) | None  # transition starts only: where it starts from
   .end_state → (Configuration, Flux) | None    # transition ends only: where it ended
   .tap_count → int | None              # tap and hold gestures only
+
+Hosts revoke tokens over USB only; over WiFi they refuse with Permission.
 
 Settings: a value is a byte string, stored as `enody setting-set` stores it, so
 a text setting such as `dev.enody.wifi-ssid` reads back as its UTF-8 bytes.

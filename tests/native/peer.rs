@@ -187,6 +187,7 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
     let mut filters: Vec<enody::subject::Filter> = Vec::new();
     let mut state = FixtureState::new(Configuration::Blackbody(2700.0), Flux::Relative(0.0));
     let mut emitter = Flux::Relative(0.0);
+    let mut held = vec![token().key_id];
     let ssid_key = SettingKey::try_from("dev.enody.wifi-ssid").unwrap();
     let mut settings = HashMap::from([(ssid_key.clone(), text_setting("mesh"))]);
     loop {
@@ -343,6 +344,21 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             }
             Command::Runtime(RuntimeCommand::Token(TokenCommand::Generate)) => {
                 Event::Runtime(RuntimeEvent::Token(TokenEvent::Generated(token())))
+            }
+            Command::Runtime(RuntimeCommand::Token(TokenCommand::Revoke(key))) => {
+                match held.iter().position(|id| *id == key) {
+                    Some(slot) => {
+                        held.remove(slot);
+                        Event::Runtime(RuntimeEvent::Token(TokenEvent::Revoked(key)))
+                    }
+                    // The firmware passes only Unsupported and TokenLimit through
+                    // to the wire, so a key id it does not hold arrives as Unknown.
+                    None => Event::Error(enody::Error::Unknown),
+                }
+            }
+            Command::Runtime(RuntimeCommand::Token(TokenCommand::RevokeAll)) => {
+                held.clear();
+                Event::Runtime(RuntimeEvent::Token(TokenEvent::RevokedAll))
             }
             Command::Runtime(RuntimeCommand::Subscription(command)) => {
                 let held = !filters.is_empty();

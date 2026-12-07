@@ -874,6 +874,23 @@ impl PyRuntime {
         Ok(PyToken { inner: token })
     }
 
+    fn revoke_token(&self, py: Python<'_>, key_id: &str) -> PyResult<()> {
+        let inner = self.inner.clone();
+        let key_id = key_id.to_owned();
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.revoke_token(&key_id))
+        })
+        .map_err(enody_err)
+    }
+
+    fn revoke_all_tokens(&self, py: Python<'_>) -> PyResult<()> {
+        let inner = self.inner.clone();
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.revoke_all_tokens())
+        })
+        .map_err(enody_err)
+    }
+
     fn setting_get<'py>(&self, py: Python<'py>, key: &str) -> PyResult<Bound<'py, PyBytes>> {
         let inner = self.inner.clone();
         let key = key.to_owned();
