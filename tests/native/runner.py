@@ -242,11 +242,37 @@ async def run(scenario, endpoint, process):
                 assert shown[0].cct == 2700 and abs(shown[1].value - 0.4) < 1e-6
             assert abs((await responsive(emitter.state)).value - 0.4) < 1e-6
             assert (await responsive(emitter.spectral_data)).sample_count() == 0
-            assert await responsive(host.wifi_scan) == []
+            assert [n.ssid() for n in await responsive(host.wifi_scan)] == ["mesh", "studio"]
             assert await responsive(host.network_interfaces) == ["usb", "wifi"]
-            await responsive(lambda: host.wifi_join("test", "password"))
+            secured = native.WifiNetwork(channel=11, auth="secured")
+            found = await responsive(lambda: host.network_scan("wifi", [secured]))
+            assert [(n.ssid(), n.bssid(), n.channel(), n.rssi(), n.auth()) for n in found] == [
+                ("studio", "02:00:00:00:00:0b", 11, -50, "secured")]
+            assert len(await responsive(lambda: host.network_scan("wifi"))) == 2
+            ssid = "dev.enody.wifi-ssid"
+            assert await responsive(lambda: r.setting_get(ssid)) == b"mesh"
+            await responsive(lambda: host.network_join("wifi", found[0], "secret"))
+            assert await responsive(lambda: r.setting_get(ssid)) == b"studio"
+            await responsive(lambda: host.wifi_join("mesh"))
+            assert await responsive(lambda: r.setting_get(ssid)) == b"mesh"
+            long_password = "p" * 65
+            refusals = [
+                (lambda: host.network_join("wifi", secured), RuntimeError, "Unknown"),
+                (lambda: host.network_join("usb", found[0]), RuntimeError, "Unsupported"),
+                (lambda: host.network_scan("usb"), RuntimeError, "Unsupported"),
+                (lambda: host.network_scan("ethernet"), ValueError, "unknown network interface: ethernet"),
+                (lambda: host.network_scan("wifi", [secured] * 5), ValueError, "at most 4 scan filters"),
+                (lambda: host.network_join("wifi", found[0], long_password), ValueError,
+                 "password longer than 64 bytes"),
+            ]
+            for refused, kind, reason in refusals:
+                try:
+                    await responsive(refused, minimum=0)
+                except kind as error:
+                    assert str(error) == reason, str(error)
+                else:
+                    raise AssertionError(reason)
             assert (await responsive(r.generate_token)).host_id() == HOST
-            assert await responsive(lambda: r.setting_get("dev.enody.wifi-ssid")) == b"mesh"
             domain = "dev.enody.update-domain"
             await responsive(lambda: r.setting_set(domain, b"updates.example:8080"))
             assert await responsive(lambda: r.setting_get(domain)) == b"updates.example:8080"

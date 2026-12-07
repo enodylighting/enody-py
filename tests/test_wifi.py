@@ -58,6 +58,33 @@ def test_token_store_upsert_replaces_matching_host():
     assert tokens[0].data() == [2] * 32
 
 
+def test_wifi_network_holds_what_it_was_given():
+    network = enody.WifiNetwork("studio", "02:00:00:00:00:0B", 11, -50, "secured")
+
+    assert network.to_dict() == {
+        "ssid": "studio",
+        "bssid": "02:00:00:00:00:0b",
+        "channel": 11,
+        "rssi": -50,
+        "auth": "secured",
+    }
+    assert enody.WifiNetwork().to_dict() == dict.fromkeys(network.to_dict())
+
+
+@pytest.mark.parametrize(
+    "fields, reason",
+    [
+        ({"ssid": "s" * 33}, "ssid longer than 32 bytes"),
+        ({"bssid": "02:00:00:00:00"}, "invalid bssid: 02:00:00:00:00"),
+        ({"bssid": "02:00:00:00:00:zz"}, "invalid bssid: 02:00:00:00:00:zz"),
+        ({"auth": "wep"}, "unknown wifi auth: wep"),
+    ],
+)
+def test_wifi_network_refuses_what_the_wire_cannot_carry(fields, reason):
+    with pytest.raises(ValueError, match=reason):
+        enody.WifiNetwork(**fields)
+
+
 def test_empty_wifi_environment_does_not_discover():
     env = enody.WifiEnvironment(tokens=[])
     assert env.runtimes() == []

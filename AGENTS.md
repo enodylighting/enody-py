@@ -107,8 +107,9 @@ TokenStore
   .tokens() → list[Token]
   .upsert(token), .save(), .save_to_path(path)
 
-WifiNetwork
+WifiNetwork(ssid=None, bssid=None, channel=None, rssi=None, auth=None)
   .ssid(), .bssid(), .channel(), .rssi(), .auth()
+  # bssid as "aa:bb:cc:dd:ee:ff"; auth "unknown", "open" or "secured"
 
 WifiDiscoveredDevice
   .endpoint(), .host_id(), .firmware_version(), .is_ep01()
@@ -172,8 +173,17 @@ Host
   .version() → str
   .fixtures() → list[Fixture]
   .network_interfaces() → list[str]    # "usb", "wifi" or "bluetooth"
+  .network_scan(interface, filters=[]) → list[WifiNetwork]
+  .network_join(interface, network, password="")
   .wifi_scan() → list[WifiNetwork]
   .wifi_join(ssid, password="")
+
+A scan through `interface` keeps the networks that match one of up to four
+filters, or all of them with none; the fields a filter sets must all match.
+`wifi_scan()` scans WiFi for every network. EP01 scans and joins over `"wifi"`
+only. It joins by SSID, refusing a network without one: it stores the SSID and
+password and answers before connecting, so a wrong password does not fail the
+join.
 
 ## High-level Python classes (enody.interface)
 

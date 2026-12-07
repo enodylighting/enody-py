@@ -136,12 +136,41 @@ fn wifi_auth_to_string(auth: &enody::message::WifiAuth) -> &'static str {
     }
 }
 
+fn parse_wifi_auth(auth: &str) -> PyResult<enody::message::WifiAuth> {
+    match auth {
+        "unknown" => Ok(enody::message::WifiAuth::Unknown),
+        "open" => Ok(enody::message::WifiAuth::Open),
+        "secured" => Ok(enody::message::WifiAuth::Secured),
+        _ => Err(argument_err(format!("unknown wifi auth: {auth}"))),
+    }
+}
+
+fn parse_network_interface(interface: &str) -> PyResult<enody::message::NetworkInterface> {
+    match interface {
+        "usb" => Ok(enody::message::NetworkInterface::Usb),
+        "wifi" => Ok(enody::message::NetworkInterface::Wifi),
+        "bluetooth" => Ok(enody::message::NetworkInterface::Bluetooth),
+        _ => Err(argument_err(format!(
+            "unknown network interface: {interface}"
+        ))),
+    }
+}
+
 fn network_interface_name(interface: enody::message::NetworkInterface) -> &'static str {
     match interface {
         enody::message::NetworkInterface::Usb => "usb",
         enody::message::NetworkInterface::Wifi => "wifi",
         enody::message::NetworkInterface::Bluetooth => "bluetooth",
     }
+}
+
+fn parse_bssid(bssid: &str) -> PyResult<[u8; 6]> {
+    let invalid = || argument_err(format!("invalid bssid: {bssid}"));
+    let octets = bssid
+        .split(':')
+        .map(|octet| u8::from_str_radix(octet, 16).map_err(|_| invalid()))
+        .collect::<PyResult<Vec<u8>>>()?;
+    octets.try_into().map_err(|_| invalid())
 }
 
 fn format_bssid(bssid: &[u8; 6]) -> String {
@@ -618,6 +647,36 @@ pub struct PyWifiNetwork {
 
 #[pymethods]
 impl PyWifiNetwork {
+    #[new]
+    #[pyo3(signature = (ssid = None, bssid = None, channel = None, rssi = None, auth = None))]
+    fn new(
+        ssid: Option<&str>,
+        bssid: Option<&str>,
+        channel: Option<u8>,
+        rssi: Option<i8>,
+        auth: Option<&str>,
+    ) -> PyResult<Self> {
+        let ssid = ssid
+            .map(|ssid| {
+                ssid.try_into().map_err(|_| {
+                    argument_err(format!(
+                        "ssid longer than {} bytes",
+                        enody::message::WIFI_SSID_MAX_LEN
+                    ))
+                })
+            })
+            .transpose()?;
+        Ok(Self {
+            inner: enody::message::WifiNetwork {
+                ssid,
+                bssid: bssid.map(parse_bssid).transpose()?,
+                channel,
+                rssi,
+                auth: auth.map(parse_wifi_auth).transpose()?,
+            },
+        })
+    }
+
     fn ssid(&self) -> Option<String> {
         self.inner.ssid.as_ref().map(|ssid| ssid.to_string())
     }
@@ -1069,6 +1128,65 @@ impl PyHost {
             .into_iter()
             .map(|info| network_interface_name(info.interface))
             .collect())
+    }
+
+    #[pyo3(signature = (interface, filters = Vec::new()))]
+    fn network_scan(
+        &self,
+        py: Python<'_>,
+        interface: &str,
+        filters: Vec<PyRef<'_, PyWifiNetwork>>,
+    ) -> PyResult<Vec<PyWifiNetwork>> {
+        let inner = self.inner.clone();
+        let interface = parse_network_interface(interface)?;
+        let filters: Vec<_> = filters
+            .iter()
+            .map(|filter| enody::message::Network::Wifi(filter.inner.clone()))
+            .collect();
+        let filters = filters.as_slice().try_into().map_err(|_| {
+            argument_err(format!(
+                "at most {} scan filters",
+                enody::message::NETWORK_SCAN_FILTER_MAX_LEN
+            ))
+        })?;
+        let networks = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.network_scan(interface, filters))
+        })
+        .map_err(enody_err)?;
+        Ok(networks
+            .into_iter()
+            .map(|network| match network {
+                enody::message::Network::Wifi(inner) => PyWifiNetwork { inner },
+            })
+            .collect())
+    }
+
+    #[pyo3(signature = (interface, network, password = ""))]
+    fn network_join(
+        &self,
+        py: Python<'_>,
+        interface: &str,
+        network: &PyWifiNetwork,
+        password: &str,
+    ) -> PyResult<()> {
+        let inner = self.inner.clone();
+        let interface = parse_network_interface(interface)?;
+        let network = enody::message::Network::Wifi(network.inner.clone());
+        let credentials = match password {
+            "" => enody::message::NetworkCredentials::None,
+            password => enody::message::NetworkCredentials::Wifi(
+                enody::message::WifiCredentials::Password(password.try_into().map_err(|_| {
+                    argument_err(format!(
+                        "password longer than {} bytes",
+                        enody::message::WIFI_PASSWORD_MAX_LEN
+                    ))
+                })?),
+            ),
+        };
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.network_join(interface, network, credentials))
+        })
+        .map_err(enody_err)
     }
 
     fn wifi_scan(&self, py: Python<'_>) -> PyResult<Vec<PyWifiNetwork>> {

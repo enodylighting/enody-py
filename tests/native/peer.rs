@@ -80,6 +80,41 @@ async fn gesture(
     });
     event(socket, noise, message, false).await
 }
+fn nearby_networks() -> [Network; 2] {
+    let wifi = |ssid: &str, channel, auth| {
+        Network::Wifi(WifiNetwork {
+            ssid: Some(ssid.try_into().unwrap()),
+            bssid: Some([2, 0, 0, 0, 0, channel]),
+            channel: Some(channel),
+            rssi: Some(-50),
+            auth: Some(auth),
+        })
+    };
+    [
+        wifi("mesh", 6, WifiAuth::Open),
+        wifi("studio", 11, WifiAuth::Secured),
+    ]
+}
+// The firmware stores text settings as postcard strings.
+fn text_setting(text: &str) -> SettingValue {
+    postcard::to_allocvec(text)
+        .unwrap()
+        .as_slice()
+        .try_into()
+        .unwrap()
+}
+// Like the firmware: the fields a filter sets must all match.
+fn matches(network: &Network, filter: &Network) -> bool {
+    fn same<T: PartialEq>(filter: &Option<T>, value: &Option<T>) -> bool {
+        filter.is_none() || filter == value
+    }
+    let (Network::Wifi(n), Network::Wifi(f)) = (network, filter);
+    same(&f.ssid, &n.ssid)
+        && same(&f.bssid, &n.bssid)
+        && same(&f.channel, &n.channel)
+        && same(&f.rssi, &n.rssi)
+        && same(&f.auth, &n.auth)
+}
 async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()> {
     socket.set_nodelay(true)?;
     let first: Request = read(&mut socket).await?;
@@ -152,13 +187,8 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
     let mut filters: Vec<enody::subject::Filter> = Vec::new();
     let mut state = FixtureState::new(Configuration::Blackbody(2700.0), Flux::Relative(0.0));
     let mut emitter = Flux::Relative(0.0);
-    // The firmware stores text settings as postcard strings.
-    let ssid = postcard::to_allocvec("mesh")?
-        .as_slice()
-        .try_into()
-        .unwrap();
-    let mut settings =
-        HashMap::from([(SettingKey::try_from("dev.enody.wifi-ssid").unwrap(), ssid)]);
+    let ssid_key = SettingKey::try_from("dev.enody.wifi-ssid").unwrap();
+    let mut settings = HashMap::from([(ssid_key.clone(), text_setting("mesh"))]);
     loop {
         let mut followed = false;
         let mut ending = None;
@@ -254,11 +284,35 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 };
                 Event::Host(HostEvent::Network(NetworkEvent::Interface(answer)))
             }
-            Command::Host(HostCommand::Network(NetworkCommand::Scan(..))) => Event::Host(
-                HostEvent::Network(NetworkEvent::ScanComplete(Default::default())),
-            ),
-            Command::Host(HostCommand::Network(NetworkCommand::Join(_, n, _))) => {
-                Event::Host(HostEvent::Network(NetworkEvent::JoinComplete(n)))
+            Command::Host(HostCommand::Network(NetworkCommand::Scan(
+                NetworkInterface::Wifi,
+                filters,
+            ))) => {
+                let found: Vec<_> = nearby_networks()
+                    .into_iter()
+                    .filter(|n| filters.is_empty() || filters.iter().any(|f| matches(n, f)))
+                    .collect();
+                let found = Box::new(found.as_slice().try_into().unwrap());
+                let end = Event::Host(HostEvent::Network(NetworkEvent::ScanComplete(found)));
+                ending = Some((Duration::ZERO, end));
+                Event::Host(HostEvent::Network(NetworkEvent::ScanStart(filters)))
+            }
+            Command::Host(HostCommand::Network(NetworkCommand::Join(
+                NetworkInterface::Wifi,
+                network,
+                _,
+            ))) => {
+                let Network::Wifi(wifi) = &network;
+                let end = match &wifi.ssid {
+                    Some(ssid) => {
+                        settings.insert(ssid_key.clone(), text_setting(ssid));
+                        let joined = NetworkEvent::JoinComplete(network.clone());
+                        Event::Host(HostEvent::Network(joined))
+                    }
+                    None => Event::Error(enody::Error::Unknown),
+                };
+                ending = Some((Duration::ZERO, end));
+                Event::Host(HostEvent::Network(NetworkEvent::JoinStart(network)))
             }
             Command::Runtime(RuntimeCommand::Setting(command)) => {
                 let answer = match command {

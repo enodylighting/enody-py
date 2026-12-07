@@ -114,6 +114,9 @@ class WifiNetwork:
         network._network_rs = network_rs
         return network
 
+    def __init__(self, ssid=None, bssid=None, channel=None, rssi=None, auth=None):
+        self._network_rs = _enody_rs.WifiNetwork(ssid, bssid, channel, rssi, auth)
+
     def ssid(self):
         return self._network_rs.ssid()
 
@@ -292,6 +295,13 @@ class Host:
 
     def network_interfaces(self):
         return self._host_rs.network_interfaces()
+
+    def network_scan(self, interface, filters=()):
+        filters_rs = [network._network_rs for network in filters]
+        return [WifiNetwork.from_rs(n) for n in self._host_rs.network_scan(interface, filters_rs)]
+
+    def network_join(self, interface, network, password=""):
+        return self._host_rs.network_join(interface, network._network_rs, password)
 
     def wifi_scan(self):
         return [WifiNetwork.from_rs(n) for n in self._host_rs.wifi_scan()]
