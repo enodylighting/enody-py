@@ -362,6 +362,18 @@ impl PyConfiguration {
     }
 }
 
+fn state_pair(
+    configuration: enody::message::Configuration,
+    flux: enody::message::Flux,
+) -> (PyConfiguration, PyFlux) {
+    (
+        PyConfiguration {
+            inner: configuration,
+        },
+        PyFlux { inner: flux },
+    )
+}
+
 // ---------------------------------------------------------------------------
 // Transition
 // ---------------------------------------------------------------------------
@@ -895,14 +907,9 @@ impl PyEvent {
     #[getter]
     fn state(&self) -> Option<(PyConfiguration, PyFlux)> {
         match &self.inner.event {
-            enody::message::Event::Fixture(enody::message::FixtureEvent::State(state)) => Some((
-                PyConfiguration {
-                    inner: state.configuration.clone(),
-                },
-                PyFlux {
-                    inner: state.flux.clone(),
-                },
-            )),
+            enody::message::Event::Fixture(enody::message::FixtureEvent::State(state)) => {
+                Some(state_pair(state.configuration.clone(), state.flux.clone()))
+            }
             _ => None,
         }
     }
@@ -1046,7 +1053,7 @@ impl PyFixture {
             get_or_init_runtime().block_on(inner.display(config, flux))
         })
         .map_err(enody_err)?;
-        Ok((PyConfiguration { inner: cfg }, PyFlux { inner: f }))
+        Ok(state_pair(cfg, f))
     }
 
     fn transition(
@@ -1060,12 +1067,7 @@ impl PyFixture {
             get_or_init_runtime().block_on(inner.transition(transition))
         })
         .map_err(enody_err)?;
-        Ok((
-            PyConfiguration {
-                inner: state.configuration,
-            },
-            PyFlux { inner: state.flux },
-        ))
+        Ok(state_pair(state.configuration, state.flux))
     }
 
     // Returns once the fixture has started, with the state it starts from.
@@ -1080,12 +1082,7 @@ impl PyFixture {
             get_or_init_runtime().block_on(inner.start_transition(transition))
         })
         .map_err(enody_err)?;
-        Ok((
-            PyConfiguration {
-                inner: state.configuration,
-            },
-            PyFlux { inner: state.flux },
-        ))
+        Ok(state_pair(state.configuration, state.flux))
     }
 }
 
@@ -1133,7 +1130,7 @@ impl PySource {
             get_or_init_runtime().block_on(inner.display(config, flux))
         })
         .map_err(enody_err)?;
-        Ok((PyConfiguration { inner: cfg }, PyFlux { inner: f }))
+        Ok(state_pair(cfg, f))
     }
 
     fn transition(
@@ -1147,12 +1144,7 @@ impl PySource {
             get_or_init_runtime().block_on(inner.transition(transition))
         })
         .map_err(enody_err)?;
-        Ok((
-            PyConfiguration {
-                inner: state.configuration,
-            },
-            PyFlux { inner: state.flux },
-        ))
+        Ok(state_pair(state.configuration, state.flux))
     }
 }
 
