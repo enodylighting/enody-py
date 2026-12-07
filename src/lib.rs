@@ -914,18 +914,59 @@ impl PyEvent {
         }
     }
 
-    /// The transition a fixture started, for transition starts only.
+    /// The transition of a fixture's or source's transition start or end.
     #[getter]
     fn transition(&self) -> Option<PyTransition> {
+        use enody::message::{Event, FixtureEvent, SourceEvent};
         match &self.inner.event {
-            enody::message::Event::Fixture(enody::message::FixtureEvent::TransitionStart(
-                _,
-                transition,
-            )) => Some(PyTransition {
+            Event::Fixture(
+                FixtureEvent::TransitionStart(_, transition)
+                | FixtureEvent::TransitionEnd(transition, _),
+            ) => Some(PyTransition {
                 configuration: transition.target.configuration.clone(),
                 flux: transition.target.flux.clone(),
                 method: transition.method.clone(),
             }),
+            Event::Source(
+                SourceEvent::TransitionStart(_, transition)
+                | SourceEvent::TransitionEnd(transition, _),
+            ) => Some(PyTransition {
+                configuration: transition.target.configuration.clone(),
+                flux: transition.target.flux.clone(),
+                method: transition.method.clone(),
+            }),
+            _ => None,
+        }
+    }
+
+    /// The state a fixture or source transition starts from, for transition
+    /// starts only.
+    #[getter]
+    fn start_state(&self) -> Option<(PyConfiguration, PyFlux)> {
+        use enody::message::{Event, FixtureEvent, SourceEvent};
+        match &self.inner.event {
+            Event::Fixture(FixtureEvent::TransitionStart(state, _)) => {
+                Some(state_pair(state.configuration.clone(), state.flux.clone()))
+            }
+            Event::Source(SourceEvent::TransitionStart(state, _)) => {
+                Some(state_pair(state.configuration.clone(), state.flux.clone()))
+            }
+            _ => None,
+        }
+    }
+
+    /// The state a fixture or source transition ended at, for transition ends
+    /// only: its target, or where a later command took over.
+    #[getter]
+    fn end_state(&self) -> Option<(PyConfiguration, PyFlux)> {
+        use enody::message::{Event, FixtureEvent, SourceEvent};
+        match &self.inner.event {
+            Event::Fixture(FixtureEvent::TransitionEnd(_, state)) => {
+                Some(state_pair(state.configuration.clone(), state.flux.clone()))
+            }
+            Event::Source(SourceEvent::TransitionEnd(_, state)) => {
+                Some(state_pair(state.configuration.clone(), state.flux.clone()))
+            }
             _ => None,
         }
     }

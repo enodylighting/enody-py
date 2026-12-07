@@ -133,7 +133,9 @@ Event
   .subject → str                       # e.g. dev.enody.event.fixture.state
   .resource → str | None               # the fixture a state comes from
   .state → (Configuration, Flux) | None  # fixture.state events only
-  .transition → Transition | None      # fixture.transition-start events only
+  .transition → Transition | None      # fixture and source transition starts and ends
+  .start_state → (Configuration, Flux) | None  # transition starts only: where it starts from
+  .end_state → (Configuration, Flux) | None    # transition ends only: where it ended
   .tap_count → int | None              # tap and hold gestures only
 
 Subscriptions: a pattern is an event subject in the NATS style, `*` for one
@@ -154,7 +156,9 @@ pattern that matches nothing it pushes, such as one for commands alone, under
 Over WiFi a subscription ends with the connection, so subscribe again after
 reconnecting; over USB it outlives the client, so start with
 `unsubscribe_all()`. `next_event()` raises the error that ended the connection,
-`Canceled` after `disconnect()`.
+`Canceled` after `disconnect()`. It also returns what no call waited for, such
+as the `transition-end` of a transition begun with `start_transition()`, whose
+`end_state` is where it ended: its target, or where a later command took over.
 
 Host
   .identifier() → str (UUID)
