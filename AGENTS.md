@@ -181,6 +181,7 @@ Source
   .tensor() → Tensor              # shape: (n_emitters, 401)
   .display(config, flux)           # device-backed only
   .transition(transition)          # device-backed only; returns final (config, flux)
+  .start_transition(transition)    # device-backed only; returns starting (config, flux) at once
   .plot_emitter_spectral_distributions()
   .plot_emitter_chromaticity_diagram()
 

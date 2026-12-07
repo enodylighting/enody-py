@@ -153,7 +153,7 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
     let mut state = FixtureState::new(Configuration::Blackbody(2700.0), Flux::Relative(0.0));
     loop {
         let mut followed = false;
-        let mut started = None;
+        let mut ending = None;
         let Request::Noise { payload } = read(&mut socket).await? else {
             return Err("expected encrypted command".into());
         };
@@ -263,8 +263,16 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 if !filters.is_empty() {
                     push(&mut socket, &mut noise, start.clone()).await?;
                 }
-                started = Some(t);
+                state = t.target.clone();
+                let end = FixtureEvent::TransitionEnd(t.clone(), t.target);
+                ending = Some((t.method.duration(), Event::Fixture(end)));
                 Event::Fixture(start)
+            }
+            Command::Source(SourceCommand::Transition(t)) if mode == "transitions" => {
+                let from = SourceState::new(state.configuration.clone(), state.flux.clone());
+                let end = SourceEvent::TransitionEnd(t.clone(), t.target.clone());
+                ending = Some((t.method.duration(), Event::Source(end)));
+                Event::Source(SourceEvent::TransitionStart(from, t))
             }
             Command::Fixture(FixtureCommand::Transition(t)) => {
                 println!("transition");
@@ -288,10 +296,8 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             false,
         )
         .await?;
-        if let Some(t) = started {
-            tokio::time::sleep(t.method.duration()).await;
-            state = t.target.clone();
-            let end = Event::Fixture(FixtureEvent::TransitionEnd(t.clone(), t.target));
+        if let Some((duration, end)) = ending {
+            tokio::time::sleep(duration).await;
             let message = Message::Event(EventMessage::response_to(&command, end));
             event(&mut socket, &mut noise, message, false).await?;
         }

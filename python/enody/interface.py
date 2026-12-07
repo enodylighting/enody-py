@@ -691,6 +691,15 @@ class Source:
             raise RuntimeError("transition requires a device-backed source")
         return self._remote_source.transition(transition)
 
+    def start_transition(self, transition):
+        """Start a device-side transition without waiting for its end.
+
+        Returns the (config, flux) it starts from. Requires a device-backed source.
+        """
+        if self._remote_source is None:
+            raise RuntimeError("start_transition requires a device-backed source")
+        return self._remote_source.start_transition(transition)
+
 class Emitter:
     @classmethod
     def from_json(cls, json_data):

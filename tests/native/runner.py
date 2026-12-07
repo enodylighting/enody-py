@@ -218,6 +218,15 @@ async def run(scenario, endpoint, process):
             # The end of a transition started this way comes as an event.
             end = await responsive(lambda: r.next_event(3), minimum=0)
             assert (end.subject, end.transition) == ("dev.enody.event.fixture.transition-end", None)
+            # A source starts the same way, from where the fixture ended.
+            source = (await responsive(fixture.sources))[0]
+            dimmer = native.Transition.linear(config, native.Flux.relative(0.2), 1.0)
+            begun = time.monotonic()
+            start = await responsive(lambda: source.start_transition(dimmer), minimum=0)
+            assert time.monotonic() - begun < 0.9
+            assert start[0].cct == 2700 and abs(start[1].value - 0.8) < 1e-6
+            end = await responsive(lambda: r.next_event(3), minimum=0)
+            assert end.subject == "dev.enody.event.source.transition-end"
         if scenario == "operations":
             source = (await responsive(fixture.sources))[0]
             emitter = (await responsive(source.emitters))[0]

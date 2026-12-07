@@ -86,3 +86,23 @@ def test_source_transition_delegates_to_native_source():
     source = Source("source", [], remote_source=RemoteSource())
 
     assert source.transition(expected) == "source result"
+
+
+def test_source_start_transition_requires_device_backing():
+    source = Source("source", [])
+
+    with pytest.raises(RuntimeError, match="start_transition requires a device-backed source"):
+        source.start_transition(object())
+
+
+def test_source_start_transition_delegates_to_native_source():
+    expected = object()
+
+    class RemoteSource:
+        def start_transition(self, transition):
+            assert transition is expected
+            return "starting state"
+
+    source = Source("source", [], remote_source=RemoteSource())
+
+    assert source.start_transition(expected) == "starting state"

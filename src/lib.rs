@@ -1146,6 +1146,20 @@ impl PySource {
         .map_err(enody_err)?;
         Ok(state_pair(state.configuration, state.flux))
     }
+
+    fn start_transition(
+        &self,
+        py: Python<'_>,
+        transition: &PyTransition,
+    ) -> PyResult<(PyConfiguration, PyFlux)> {
+        let inner = self.inner.clone();
+        let transition = transition.source_transition();
+        let state = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.start_transition(transition))
+        })
+        .map_err(enody_err)?;
+        Ok(state_pair(state.configuration, state.flux))
+    }
 }
 
 // ---------------------------------------------------------------------------
