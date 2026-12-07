@@ -1,5 +1,5 @@
 use pyo3::prelude::*;
-use pyo3::types::PyAny;
+use pyo3::types::{PyAny, PyBytes};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, OnceLock, Weak},
@@ -805,6 +805,34 @@ impl PyRuntime {
         })
         .map_err(enody_err)?;
         Ok(PyToken { inner: token })
+    }
+
+    fn setting_get<'py>(&self, py: Python<'py>, key: &str) -> PyResult<Bound<'py, PyBytes>> {
+        let inner = self.inner.clone();
+        let key = key.to_owned();
+        let value = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.setting_get::<Vec<u8>>(&key))
+        })
+        .map_err(enody_err)?;
+        Ok(PyBytes::new(py, &value))
+    }
+
+    fn setting_set(&self, py: Python<'_>, key: &str, value: Vec<u8>) -> PyResult<()> {
+        let inner = self.inner.clone();
+        let key = key.to_owned();
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.setting_set(&key, value))
+        })
+        .map_err(enody_err)
+    }
+
+    fn setting_delete(&self, py: Python<'_>, key: &str) -> PyResult<()> {
+        let inner = self.inner.clone();
+        let key = key.to_owned();
+        run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.setting_delete(&key))
+        })
+        .map_err(enody_err)
     }
 
     fn subscribe(&self, py: Python<'_>, pattern: &str) -> PyResult<()> {

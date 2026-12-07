@@ -2,7 +2,7 @@
 //! GIL regression cannot starve the simulated device. Never talks to hardware.
 use enody::{message::*, wifi::*, Identifier};
 use serde::{de::DeserializeOwned, Serialize};
-use std::{io::Write, time::Duration};
+use std::{collections::HashMap, io::Write, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -152,6 +152,13 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
     let mut filters: Vec<enody::subject::Filter> = Vec::new();
     let mut state = FixtureState::new(Configuration::Blackbody(2700.0), Flux::Relative(0.0));
     let mut emitter = Flux::Relative(0.0);
+    // The firmware stores text settings as postcard strings.
+    let ssid = postcard::to_allocvec("mesh")?
+        .as_slice()
+        .try_into()
+        .unwrap();
+    let mut settings =
+        HashMap::from([(SettingKey::try_from("dev.enody.wifi-ssid").unwrap(), ssid)]);
     loop {
         let mut followed = false;
         let mut ending = None;
@@ -239,6 +246,33 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
             ),
             Command::Host(HostCommand::Network(NetworkCommand::Join(_, n, _))) => {
                 Event::Host(HostEvent::Network(NetworkEvent::JoinComplete(n)))
+            }
+            Command::Runtime(RuntimeCommand::Setting(command)) => {
+                let answer = match command {
+                    SettingCommand::Get(key) if key.as_str() == "dev.enody.wifi-password" => {
+                        SettingEvent::Get(key, StoredSetting::Private)
+                    }
+                    SettingCommand::Get(key) => {
+                        let stored = settings.get(&key).cloned();
+                        SettingEvent::Get(
+                            key,
+                            stored.map_or(StoredSetting::Missing, StoredSetting::Public),
+                        )
+                    }
+                    SettingCommand::Set(key, value) => {
+                        settings.insert(key.clone(), value);
+                        SettingEvent::Set(key)
+                    }
+                    SettingCommand::Delete(key) => {
+                        settings.remove(&key);
+                        SettingEvent::Delete(key)
+                    }
+                    SettingCommand::Reset => {
+                        settings.clear();
+                        SettingEvent::Reset
+                    }
+                };
+                Event::Runtime(RuntimeEvent::Setting(answer))
             }
             Command::Runtime(RuntimeCommand::Token(TokenCommand::Generate)) => {
                 Event::Runtime(RuntimeEvent::Token(TokenEvent::Generated(token())))

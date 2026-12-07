@@ -239,6 +239,15 @@ class Runtime:
     def generate_token(self):
         return Token.from_rs(self._runtime_rs.generate_token())
 
+    def setting_get(self, key):
+        return self._runtime_rs.setting_get(key)
+
+    def setting_set(self, key, value):
+        return self._runtime_rs.setting_set(key, value)
+
+    def setting_delete(self, key):
+        return self._runtime_rs.setting_delete(key)
+
     def subscribe(self, pattern):
         return self._runtime_rs.subscribe(pattern)
 

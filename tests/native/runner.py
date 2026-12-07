@@ -245,6 +245,18 @@ async def run(scenario, endpoint, process):
             assert await responsive(host.wifi_scan) == []
             await responsive(lambda: host.wifi_join("test", "password"))
             assert (await responsive(r.generate_token)).host_id() == HOST
+            assert await responsive(lambda: r.setting_get("dev.enody.wifi-ssid")) == b"mesh"
+            domain = "dev.enody.update-domain"
+            await responsive(lambda: r.setting_set(domain, b"updates.example:8080"))
+            assert await responsive(lambda: r.setting_get(domain)) == b"updates.example:8080"
+            await responsive(lambda: r.setting_delete(domain))
+            for key, reason in [(domain, "InsufficientData"), ("dev.enody.wifi-password", "Permission")]:
+                try:
+                    await responsive(lambda: r.setting_get(key))
+                except RuntimeError as error:
+                    assert str(error) == reason, str(error)
+                else:
+                    raise AssertionError(f"read {key}")
             transition = native.Transition.linear(config, flux, 0.3)
             await responsive(lambda: fixture.transition(transition))
             await responsive(lambda: source.transition(transition))
