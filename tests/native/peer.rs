@@ -151,6 +151,7 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
     let mut withheld = false;
     let mut filters: Vec<enody::subject::Filter> = Vec::new();
     let mut state = FixtureState::new(Configuration::Blackbody(2700.0), Flux::Relative(0.0));
+    let mut emitter = Flux::Relative(0.0);
     loop {
         let mut followed = false;
         let mut ending = None;
@@ -215,7 +216,19 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 Event::Source(SourceEvent::Display(c, f))
             }
             Command::Emitter(EmitterCommand::FluxSet(f)) => {
+                emitter = f.clone();
                 Event::Emitter(EmitterEvent::FluxSet(f))
+            }
+            Command::Fixture(FixtureCommand::State) => {
+                Event::Fixture(FixtureEvent::State(state.clone()))
+            }
+            Command::Source(SourceCommand::State) => {
+                let source = SourceState::new(state.configuration.clone(), state.flux.clone());
+                Event::Source(SourceEvent::State(source))
+            }
+            Command::Emitter(EmitterCommand::State) => {
+                let Flux::Relative(flux) = emitter.clone();
+                Event::Emitter(EmitterEvent::State(EmitterState::new(flux)))
             }
             Command::Emitter(EmitterCommand::SpectralData(SpectralDataCommand::Info)) => {
                 let info = SpectralDataInfo::new(id(), 380.0..=780.0, 0);

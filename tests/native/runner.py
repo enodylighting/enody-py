@@ -232,6 +232,10 @@ async def run(scenario, endpoint, process):
             emitter = (await responsive(source.emitters))[0]
             await responsive(lambda: source.display(config, flux))
             await responsive(lambda: emitter.set_flux(flux))
+            for resource in (fixture, source):
+                shown = await responsive(resource.state)
+                assert shown[0].cct == 2700 and abs(shown[1].value - 0.4) < 1e-6
+            assert abs((await responsive(emitter.state)).value - 0.4) < 1e-6
             assert (await responsive(emitter.spectral_data)).sample_count() == 0
             assert await responsive(host.wifi_scan) == []
             await responsive(lambda: host.wifi_join("test", "password"))

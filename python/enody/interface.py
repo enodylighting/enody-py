@@ -598,6 +598,12 @@ class Fixture:
         from tinygrad.tensor import Tensor
         return Tensor.stack([s.tensor() for s in self._sources])
 
+    def state(self):
+        """Read the fixture's current (config, flux). Requires a device-backed fixture."""
+        if self._remote_fixture is None:
+            raise RuntimeError("state requires a device-backed fixture")
+        return self._remote_fixture.state()
+
     def display(self, config, flux):
         """Send a display command to the device. Requires a device-backed fixture."""
         if self._remote_fixture is None:
@@ -679,6 +685,12 @@ class Source:
 
         self._plot(plot_sds_in_chromaticity_diagram_CIE1931, display=display, output=output)
 
+    def state(self):
+        """Read the source's current (config, flux). Requires a device-backed source."""
+        if self._remote_source is None:
+            raise RuntimeError("state requires a device-backed source")
+        return self._remote_source.state()
+
     def display(self, config, flux):
         """Send a display command to the device. Requires a device-backed source."""
         if self._remote_source is None:
@@ -735,6 +747,12 @@ class Emitter:
     def tensor(self):
         from tinygrad.tensor import Tensor, dtypes
         return Tensor(self.spectral_data().measurements(), dtype=dtypes.float32)
+
+    def state(self):
+        """Read the emitter's current Flux. Requires a device-backed emitter."""
+        if self._remote_emitter is None:
+            raise RuntimeError("state requires a device-backed emitter")
+        return self._remote_emitter.state()
 
     def set_flux(self, flux):
         """Set flux on the device. Requires a device-backed emitter."""

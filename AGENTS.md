@@ -171,6 +171,7 @@ Emitter
   .identifier() → str
   .spectral_data() → SpectralData
   .tensor() → Tensor              # shape: (401,)
+  .state() → Flux                  # device-backed only
   .set_flux(flux)                  # device-backed only
 
 Source
@@ -179,6 +180,7 @@ Source
   .identifier() → str
   .emitters() → list[Emitter]
   .tensor() → Tensor              # shape: (n_emitters, 401)
+  .state() → (Configuration, Flux) # device-backed only
   .display(config, flux)           # device-backed only
   .transition(transition)          # device-backed only; returns final (config, flux)
   .start_transition(transition)    # device-backed only; returns starting (config, flux) at once
@@ -191,6 +193,7 @@ Fixture
   .identifier() → str
   .sources() → list[Source]
   .tensor() → Tensor              # shape: (n_sources, n_emitters, 401)
+  .state() → (Configuration, Flux) # device-backed only
   .display(config, flux)           # device-backed only
   .transition(transition)          # device-backed only; returns final (config, flux)
   .start_transition(transition)    # device-backed only; returns starting (config, flux) at once

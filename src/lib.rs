@@ -1025,6 +1025,15 @@ impl PyFixture {
         self.inner.identifier().to_string()
     }
 
+    fn state(&self, py: Python<'_>) -> PyResult<(PyConfiguration, PyFlux)> {
+        let inner = self.inner.clone();
+        let state = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.state())
+        })
+        .map_err(enody_err)?;
+        Ok(state_pair(state.configuration, state.flux))
+    }
+
     fn sources(&self, py: Python<'_>) -> PyResult<Vec<PySource>> {
         let inner = self.inner.clone();
         let sources = run_device(py, &self.gate, move || {
@@ -1102,6 +1111,15 @@ impl PySource {
         self.inner.identifier().to_string()
     }
 
+    fn state(&self, py: Python<'_>) -> PyResult<(PyConfiguration, PyFlux)> {
+        let inner = self.inner.clone();
+        let state = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.state())
+        })
+        .map_err(enody_err)?;
+        Ok(state_pair(state.configuration, state.flux))
+    }
+
     fn emitters(&self, py: Python<'_>) -> PyResult<Vec<PyEmitter>> {
         let inner = self.inner.clone();
         let emitters = run_device(py, &self.gate, move || {
@@ -1176,6 +1194,17 @@ pub struct PyEmitter {
 impl PyEmitter {
     fn identifier(&self) -> String {
         self.inner.identifier().to_string()
+    }
+
+    fn state(&self, py: Python<'_>) -> PyResult<PyFlux> {
+        let inner = self.inner.clone();
+        let state = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.state())
+        })
+        .map_err(enody_err)?;
+        Ok(PyFlux {
+            inner: enody::message::Flux::Relative(state.flux),
+        })
     }
 
     fn spectral_data(&self, py: Python<'_>) -> PyResult<PySpectralData> {
