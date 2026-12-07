@@ -243,6 +243,7 @@ async def run(scenario, endpoint, process):
             assert abs((await responsive(emitter.state)).value - 0.4) < 1e-6
             assert (await responsive(emitter.spectral_data)).sample_count() == 0
             assert await responsive(host.wifi_scan) == []
+            assert await responsive(host.network_interfaces) == ["usb", "wifi"]
             await responsive(lambda: host.wifi_join("test", "password"))
             assert (await responsive(r.generate_token)).host_id() == HOST
             assert await responsive(lambda: r.setting_get("dev.enody.wifi-ssid")) == b"mesh"

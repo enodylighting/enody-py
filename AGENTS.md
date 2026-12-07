@@ -171,6 +171,7 @@ Host
   .identifier() → str (UUID)
   .version() → str
   .fixtures() → list[Fixture]
+  .network_interfaces() → list[str]    # "usb", "wifi" or "bluetooth"
   .wifi_scan() → list[WifiNetwork]
   .wifi_join(ssid, password="")
 

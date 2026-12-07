@@ -241,6 +241,19 @@ async fn serve(mut socket: TcpStream, mode: String, number: usize) -> Result<()>
                 let info = SpectralDataInfo::new(id(), 380.0..=780.0, 0);
                 Event::Emitter(EmitterEvent::SpectralData(SpectralDataEvent::Info(info)))
             }
+            Command::Host(HostCommand::Network(NetworkCommand::Interface(command))) => {
+                let interfaces = [NetworkInterface::Usb, NetworkInterface::Wifi];
+                let answer = match command {
+                    NetworkInterfaceCommand::Count => {
+                        NetworkInterfaceEvent::Count(interfaces.len() as u32)
+                    }
+                    NetworkInterfaceCommand::Info(i) => {
+                        let interface = interfaces[i as usize];
+                        NetworkInterfaceEvent::Info(NetworkInterfaceInfo { interface })
+                    }
+                };
+                Event::Host(HostEvent::Network(NetworkEvent::Interface(answer)))
+            }
             Command::Host(HostCommand::Network(NetworkCommand::Scan(..))) => Event::Host(
                 HostEvent::Network(NetworkEvent::ScanComplete(Default::default())),
             ),

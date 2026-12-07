@@ -290,6 +290,9 @@ class Host:
     def version(self):
         return self._version
 
+    def network_interfaces(self):
+        return self._host_rs.network_interfaces()
+
     def wifi_scan(self):
         return [WifiNetwork.from_rs(n) for n in self._host_rs.wifi_scan()]
 

@@ -136,6 +136,14 @@ fn wifi_auth_to_string(auth: &enody::message::WifiAuth) -> &'static str {
     }
 }
 
+fn network_interface_name(interface: enody::message::NetworkInterface) -> &'static str {
+    match interface {
+        enody::message::NetworkInterface::Usb => "usb",
+        enody::message::NetworkInterface::Wifi => "wifi",
+        enody::message::NetworkInterface::Bluetooth => "bluetooth",
+    }
+}
+
 fn format_bssid(bssid: &[u8; 6]) -> String {
     format!(
         "{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
@@ -1048,6 +1056,18 @@ impl PyHost {
                 inner: f,
                 gate: self.gate.clone(),
             })
+            .collect())
+    }
+
+    fn network_interfaces(&self, py: Python<'_>) -> PyResult<Vec<&'static str>> {
+        let inner = self.inner.clone();
+        let interfaces = run_device(py, &self.gate, move || {
+            get_or_init_runtime().block_on(inner.network_interfaces())
+        })
+        .map_err(enody_err)?;
+        Ok(interfaces
+            .into_iter()
+            .map(|info| network_interface_name(info.interface))
             .collect())
     }
 
