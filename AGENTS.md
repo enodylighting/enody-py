@@ -179,6 +179,7 @@ as the `transition-end` of a transition begun with `start_transition()`, whose
 Host
   .identifier() → str (UUID)
   .version() → str
+  .runtime() → Runtime
   .fixtures() → list[Fixture]
   .network_interfaces() → list[str]    # "usb", "wifi" or "bluetooth"
   .network_scan(interface, filters=[]) → list[WifiNetwork]

@@ -299,6 +299,9 @@ class Host:
     def version(self):
         return self._version
 
+    def runtime(self):
+        return Runtime.from_rs(self._host_rs.runtime())
+
     def network_interfaces(self):
         return self._host_rs.network_interfaces()
 

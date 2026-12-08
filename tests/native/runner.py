@@ -295,6 +295,16 @@ async def run(scenario, endpoint, process):
             transition = native.Transition.linear(config, flux, 0.3)
             await responsive(lambda: fixture.transition(transition))
             await responsive(lambda: source.transition(transition))
+            # A descendant handle keeps the connection open after Runtime is dropped,
+            # exposes its runtime via host.runtime(), and dropping the last handle
+            # releases the connection without blocking the GIL.
+            short_lived = runtime(endpoint)
+            await responsive(short_lived.connect)
+            short_host = await responsive(short_lived.host)
+            del short_lived
+            assert short_host.runtime().is_connected()
+            assert len(await responsive(short_host.fixtures)) == 1
+            del short_host
     finally:
         await responsive(r.disconnect, minimum=0)
     assert not r.is_connected()

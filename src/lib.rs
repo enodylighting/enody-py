@@ -1125,6 +1125,13 @@ impl PyHost {
         self.inner.version().to_string()
     }
 
+    fn runtime(&self) -> PyRuntime {
+        PyRuntime {
+            inner: self.inner.runtime().clone(),
+            gate: self.gate.clone(),
+        }
+    }
+
     fn fixtures(&self, py: Python<'_>) -> PyResult<Vec<PyFixture>> {
         let inner = self.inner.clone();
         let fixtures = run_device(py, &self.gate, move || {
