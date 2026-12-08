@@ -301,19 +301,16 @@ async def run(scenario, endpoint, process):
 
 
 async def discovery():
-    # The environment remains thread-affine at the Python API; construct, call,
-    # and destroy it in one executor job. Empty tokens avoid real-device access.
-    def operation():
-        env = native.WifiEnvironment([], 300, [])
-        assert env.runtimes() == []
-        env.start_discovery()
-        env.stop_discovery()
-        env.exclude_host_id(HOST)
-        env.remove_excluded_host_id(HOST)
-        del env
-        native.WifiConnection.discover_token_generation_devices(300)
-    # mDNS can legitimately return immediately without a usable interface.
-    await responsive(operation, minimum=0)
+    # Environments own a native worker thread and can cross Python threads safely.
+    # Empty tokens avoid real-device access.
+    env = await responsive(lambda: native.WifiEnvironment([], 300, []), minimum=0)
+    assert await responsive(env.runtimes, minimum=0) == []
+    await responsive(env.start_discovery, minimum=0)
+    await responsive(env.stop_discovery, minimum=0)
+    await responsive(lambda: env.exclude_host_id(HOST), minimum=0)
+    await responsive(lambda: env.remove_excluded_host_id(HOST), minimum=0)
+    del env
+    await responsive(lambda: native.WifiConnection.discover_token_generation_devices(300), minimum=0)
 
 
 async def tokens():

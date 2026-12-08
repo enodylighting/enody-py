@@ -53,10 +53,11 @@ fn run_device<T: Send>(
 
 // USB backends are thread-affine (not Send/Sync). Keep discovery environments on
 // one native owner thread, including destruction, and release the GIL while
-// waiting for replies. No unsafe Send implementation or Python objects cross it.
+// waiting for replies. Wrapping the channel sender in a Mutex makes the handle
+// Send + Sync without any unsafe Send implementation or Python objects crossing it.
 type EnvironmentJob<T> = Box<dyn FnOnce(&mut T) + Send>;
 struct EnvironmentWorker<T> {
-    sender: std::sync::mpsc::Sender<EnvironmentJob<T>>,
+    sender: Mutex<std::sync::mpsc::Sender<EnvironmentJob<T>>>,
 }
 
 impl<T: 'static> EnvironmentWorker<T> {
@@ -78,7 +79,7 @@ impl<T: 'static> EnvironmentWorker<T> {
                                     job(&mut environment);
                                 }
                             }
-                            // Environment teardown can join threads and disconnect devices.
+                            // Environment teardown can stop discovery threads.
                             // It deliberately runs here, never in Python's GC with the GIL.
                         }
                         Err(error) => {
@@ -90,7 +91,9 @@ impl<T: 'static> EnvironmentWorker<T> {
             ready_rx
                 .recv()
                 .map_err(|_| enody::Error::Debug("discovery worker stopped".into()))??;
-            Ok(Self { sender })
+            Ok(Self {
+                sender: Mutex::new(sender),
+            })
         })
         .map_err(enody_err)
     }
@@ -103,6 +106,8 @@ impl<T: 'static> EnvironmentWorker<T> {
         run_native(py, || {
             let (tx, rx) = std::sync::mpsc::sync_channel(1);
             self.sender
+                .lock()
+                .expect("environment worker sender lock poisoned")
                 .send(Box::new(move |environment| {
                     let _ = tx.send(operation(environment));
                 }))
@@ -760,7 +765,7 @@ fn environment_runtime_event(
 // UsbEnvironment
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "UsbEnvironment", unsendable)]
+#[pyclass(name = "UsbEnvironment")]
 pub struct PyUsbEnvironment {
     inner: EnvironmentWorker<enody::usb::UsbEnvironment>,
 }
@@ -779,7 +784,7 @@ impl PyUsbEnvironment {
         Ok(runtimes.into_iter().map(PyRuntime::from_native).collect())
     }
 
-    fn start_discovery(&mut self, py: Python<'_>) -> PyResult<()> {
+    fn start_discovery(&self, py: Python<'_>) -> PyResult<()> {
         use enody::environment::DiscoveryEnvironment;
         self.inner
             .call(py, |inner| {
@@ -788,7 +793,7 @@ impl PyUsbEnvironment {
             .map_err(enody_err)
     }
 
-    fn stop_discovery(&mut self, py: Python<'_>) -> PyResult<()> {
+    fn stop_discovery(&self, py: Python<'_>) -> PyResult<()> {
         use enody::environment::DiscoveryEnvironment;
         self.inner
             .call(py, |inner| {
@@ -1645,7 +1650,7 @@ impl PyWifiConnection {
 // WifiEnvironment
 // ---------------------------------------------------------------------------
 
-#[pyclass(name = "WifiEnvironment", unsendable)]
+#[pyclass(name = "WifiEnvironment")]
 pub struct PyWifiEnvironment {
     inner: EnvironmentWorker<enody::wifi::WifiEnvironment>,
 }
@@ -1685,7 +1690,7 @@ impl PyWifiEnvironment {
         Ok(runtimes.into_iter().map(PyRuntime::from_native).collect())
     }
 
-    fn start_discovery(&mut self, py: Python<'_>) -> PyResult<()> {
+    fn start_discovery(&self, py: Python<'_>) -> PyResult<()> {
         use enody::environment::DiscoveryEnvironment;
         self.inner
             .call(py, |inner| {
@@ -1694,7 +1699,7 @@ impl PyWifiEnvironment {
             .map_err(enody_err)
     }
 
-    fn stop_discovery(&mut self, py: Python<'_>) -> PyResult<()> {
+    fn stop_discovery(&self, py: Python<'_>) -> PyResult<()> {
         use enody::environment::DiscoveryEnvironment;
         self.inner
             .call(py, |inner| {

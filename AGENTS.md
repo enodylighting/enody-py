@@ -80,7 +80,7 @@ Transition
   Transition.linear(config, flux, duration_seconds) → Transition
   .configuration, .flux, .duration
 
-UsbEnvironment()                       # Not thread-safe
+UsbEnvironment()
   .runtimes() → list[Runtime]
   .start_discovery(), .stop_discovery()
   .next_runtime_event() → EnvironmentRuntimeEvent
@@ -95,6 +95,10 @@ WifiEnvironment(tokens=None, timeout_ms=800, excluded_host_ids=None)
 EnvironmentRuntimeEvent
   .kind() → "arrived" | "left"
   .runtime() → Runtime
+
+A runtime an environment found, and every Host, Fixture, Source and Emitter on it, stays
+connected after the environment is dropped until the last handle is dropped (without keeping
+the environment alive); `Runtime.disconnect()` closes it sooner and waits for teardown.
 
 Token(host_id: str, key_id: str, data: list[int])
   .host_id(), .key_id(), .data()

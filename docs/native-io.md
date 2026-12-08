@@ -27,13 +27,19 @@ bindings while allowing unrelated connections and Python threads to run.
 Token-file operations also retain process-local serialization after releasing
 the GIL, so concurrent load/upsert/save calls cannot lose token updates.
 
-USB and WiFi discovery environments retain their existing Python thread affinity.
-Each environment owns a native worker thread, because the USB backend contains
-thread-affine hotplug registrations. Construction, operations, and destruction
-run on that owner thread; waiting for replies releases the GIL. Dropping the
-Python environment closes its work queue; native teardown follows asynchronously
-on its owner thread. No unsafe Send/Sync declarations are needed. Source and
-emitter handles use binding-owned `Arc`s rather than adding Clone to Rust types.
+Each USB and WiFi discovery environment owns a dedicated native worker thread,
+because the USB backend contains thread-affine hotplug registrations.
+Construction, operations, and destruction run on that owner thread; waiting for
+replies releases the GIL. Because the Python handle only holds a mutex-guarded
+channel sender, environments can safely be created, used, and dropped from any
+Python thread without unsafe `Send`/`Sync` declarations. Dropping a Python
+environment closes its work queue and stops discovery asynchronously on its
+owner thread without disconnecting runtimes still held by callers. Dropping the
+last `Runtime`, `Host`, `Fixture`, `Source`, or `Emitter` handle cancels
+dispatch synchronously without blocking the GIL and releases the underlying
+transport; calling `Runtime.disconnect()` closes eagerly and waits for
+teardown. Source and emitter handles use binding-owned `Arc`s rather than
+adding `Clone` to Rust types.
 
 ## Timeouts and cancellation
 
