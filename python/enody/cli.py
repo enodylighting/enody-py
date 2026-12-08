@@ -8,8 +8,7 @@ import enody
 
 
 def cmd_list(args):
-    env = enody.UsbEnvironment()
-    runtimes = env.runtimes()
+    runtimes = enody.UsbEnvironment().runtimes()
 
     if not runtimes:
         print("No Enody devices found.")
@@ -22,10 +21,9 @@ def cmd_list(args):
 
 
 def cmd_info(args):
-    discovered = enody.discover_runtimes(
+    runtimes = enody.discover_runtimes(
         wifi_timeout_ms=getattr(args, "wifi_timeout_ms", 800),
-    )
-    runtimes = discovered.runtimes()
+    ).runtimes()
 
     if not runtimes:
         print("No Enody devices found.")
@@ -70,8 +68,7 @@ def cmd_info(args):
 def cmd_monitor(args):
     enody.init_logging()
 
-    env = enody.UsbEnvironment()
-    runtimes = env.runtimes()
+    runtimes = enody.UsbEnvironment().runtimes()
 
     if not runtimes:
         print("No Enody devices found.")
@@ -96,8 +93,7 @@ def cmd_download_spectral_data(args):
         print(f"Error: Output file already exists: {args.output}", file=sys.stderr)
         sys.exit(1)
 
-    env = enody.UsbEnvironment()
-    runtimes = env.runtimes()
+    runtimes = enody.UsbEnvironment().runtimes()
 
     if not runtimes:
         print("No Enody devices found.")
@@ -258,11 +254,10 @@ def cmd_update(args):
 
 
 def _first_usb_runtime():
-    env = enody.UsbEnvironment()
-    runtimes = env.runtimes()
+    runtimes = enody.UsbEnvironment().runtimes()
     if not runtimes:
         raise RuntimeError("No Enody devices found over USB.")
-    return env, runtimes[0]
+    return runtimes[0]
 
 
 def _print_wifi_networks(networks):
@@ -338,13 +333,13 @@ def _select_wifi_device(devices):
 
 
 def cmd_wifi_scan(args):
-    _, runtime = _first_usb_runtime()
+    runtime = _first_usb_runtime()
     networks = runtime.host().wifi_scan()
     _print_wifi_networks(networks)
 
 
 def cmd_wifi_join(args):
-    _, runtime = _first_usb_runtime()
+    runtime = _first_usb_runtime()
     password = args.password
     if password is None:
         password = getpass.getpass("Password (leave empty for open network): ")
@@ -354,7 +349,7 @@ def cmd_wifi_join(args):
 
 
 def cmd_wifi_setup(args):
-    _, runtime = _first_usb_runtime()
+    runtime = _first_usb_runtime()
     host = runtime.host()
 
     print("Scanning for WiFi networks...")
